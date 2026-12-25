@@ -795,16 +795,6 @@
         }
     };
 
-    // The thin ring every enemy shares makes them one family at a glance.
-    function makeRing(radius, tube, color, opacity) {
-        const ring = new THREE.Mesh(
-            shared('ring:' + radius + ':' + tube, () => new THREE.TorusGeometry(radius, tube, 6, 36)),
-            shared('ringmat:' + color, () => new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: opacity }))
-        );
-        ring.rotation.x = Math.PI / 2;
-        return ring;
-    }
-
     // A dark shell drawn inside out: keeps silhouettes readable against glow and bloom.
     function outline(mesh, grow) {
         const shell = new THREE.Mesh(mesh.geometry, shared('mat:outline', () => new THREE.MeshBasicMaterial({ color: 0x02040a, side: THREE.BackSide })));
@@ -818,7 +808,6 @@
         const group = new THREE.Group();
         for (const k of ['spin', 'face', 'eye']) if (model[k]) group.add(model[k]);
         for (const child of group.children) { child.scale.setScalar(1.18); outline(child.children[0]); }
-        group.add(makeRing(TILE * 0.8, 0.8, color, 0.55));
         group.userData = model;
         return group;
     }
@@ -831,7 +820,7 @@
             i ? shape.lineTo(x, y) : shape.moveTo(x, y));
         const body = new THREE.ExtrudeGeometry(shape, { depth: 2.5, bevelThickness: 1.6, bevelSize: 1, bevelSegments: 2 });
         body.rotateX(Math.PI / 2).translate(0, 2.5, 0);
-        const glow = new THREE.MeshStandardMaterial({ color: COLOR_PLAYER, emissive: COLOR_PLAYER, emissiveIntensity: 0.72, roughness: 0.25, metalness: 0.3 });
+        const glow = new THREE.MeshStandardMaterial({ color: COLOR_PLAYER, emissive: COLOR_PLAYER, emissiveIntensity: 0.5, roughness: 0.45, metalness: 0.9 });
         const jet = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8).scale(1.8, 0.8, 1).translate(0, 1, -7),
             new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1) }));
         const canopy = new THREE.Mesh(new THREE.SphereGeometry(3, 14, 10).scale(0.8, 0.8, 1.7).translate(0, 3.6, 1.5),
@@ -839,11 +828,8 @@
         hull.add(new THREE.Mesh(body, glow), jet, canopy);
         hull.scale.setScalar(1.25);
         outline(hull.children[0], 1.2);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(TILE * 0.95, 0.8, 8, 48),
-            new THREE.MeshBasicMaterial({ color: COLOR_PLAYER, transparent: true, opacity: 0.5 }));
-        ring.rotation.x = Math.PI / 2;
-        playerMesh.add(hull, ring);
-        playerMesh.userData = { hull: hull, glow: glow, jet: jet, ring: ring, heading: 0 };
+        playerMesh.add(hull);
+        playerMesh.userData = { hull: hull, glow: glow, jet: jet, heading: 0 };
         scene.add(playerMesh);
 
         shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(TILE * 1.05, 32, 20), new THREE.ShaderMaterial({
@@ -1086,17 +1072,15 @@
         } else u.hull.rotation.z = 0;
         u.hull.rotation.y = u.heading;
         u.jet.scale.setScalar(p.moving ? 1.1 + Math.sin(t * 40) * 0.25 : 0.6);
-        u.ring.scale.setScalar(1 + Math.sin(t * 5) * 0.04);
 
         if (dead !== lastDead) {
             lastDead = dead;
             const hex = dead ? 0xff4500 : COLOR_PLAYER;
-            u.glow.color.setHex(hex);
+            u.glow.color.setHex(hex).multiplyScalar(0.3); // full strength burns out to white
             u.glow.emissive.setHex(hex);
-            u.ring.material.color.setHex(hex);
         }
         const color = dead ? 0xff4500 : world.effects.speed > 0 ? COLOR_TRAIL : COLOR_PLAYER;
-        light(cx, cz, 95, 0.75, color);
+        light(cx, cz, 95, 0.5, color);
         if (motion) tail(p, cx, cz, 28, color, 0.6, world.status === 'play' ? dt : 0);
 
         const shield = world.effects.shield;
